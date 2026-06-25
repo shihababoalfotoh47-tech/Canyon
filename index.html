@@ -1,0 +1,324 @@
+﻿<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Canyon — Tech News</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            canyon: {
+              50:'#fff7ed',100:'#ffedd5',200:'#fed7aa',
+              300:'#fdba74',400:'#fb923c',500:'#f97316',
+              600:'#ea580c',700:'#c2410c',800:'#9a3412',900:'#7c2d12'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+  <style>
+    body{font-family:'Inter',sans-serif;}
+    .mono{font-family:'JetBrains Mono',monospace;}
+    .tab-active{box-shadow:0 0 0 1px #f97316,0 0 16px 0 rgba(249,115,22,0.25);}
+    .news-card{transition:transform 0.2s,box-shadow 0.2s;}
+    .news-card:hover{transform:translateY(-3px);box-shadow:0 12px 32px rgba(0,0,0,0.5);}
+    @keyframes shimmer{0%{background-position:-400px 0}100%{background-position:400px 0}}
+    .skeleton{background:linear-gradient(90deg,#1f2937 25%,#374151 50%,#1f2937 75%);background-size:400px 100%;animation:shimmer 1.4s infinite;border-radius:4px;}
+    .modal-bg{backdrop-filter:blur(6px);}
+    @keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+    .line-clamp-3{overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;}
+    .line-clamp-2{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
+    .no-scroll::-webkit-scrollbar{display:none;}
+    .no-scroll{-ms-overflow-style:none;scrollbar-width:none;}
+    ::-webkit-scrollbar{width:5px;}
+    ::-webkit-scrollbar-track{background:#111827;}
+    ::-webkit-scrollbar-thumb{background:#374151;border-radius:3px;}
+  </style>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen">
+
+<!-- TOP NAV -->
+<header class="sticky top-0 z-40 bg-gray-950/90 backdrop-blur border-b border-gray-800">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-500 to-orange-700 flex items-center justify-center">
+        <svg class="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+        </svg>
+      </div>
+      <span class="mono font-bold text-lg text-white">Canyon</span>
+      <span class="hidden sm:block text-xs bg-orange-950/60 text-orange-400 border border-orange-900 rounded px-2 py-0.5 mono">tech.news</span>
+    </div>
+    <div class="flex items-center gap-3">
+      <div id="liveIndicator" class="hidden sm:flex items-center gap-1.5 text-xs text-gray-500">
+        <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+        <span class="mono" id="articleCount">Loading</span>
+      </div>
+      <button id="refreshBtn" class="p-2 rounded-lg text-gray-400 hover:text-orange-400 hover:bg-gray-800 transition-colors" title="Refresh">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5M4.07 19A9 9 0 1020.93 5"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- TABS -->
+<div class="sticky top-16 z-30 bg-gray-950/90 backdrop-blur border-b border-gray-800">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6">
+    <div class="flex gap-1 no-scroll overflow-x-auto py-3" id="tabBar"></div>
+  </div>
+</div>
+
+<!-- HERO STRIP -->
+<div class="max-w-7xl mx-auto px-4 sm:px-6 pt-8 pb-2 flex items-end justify-between">
+  <div>
+    <h1 class="text-2xl sm:text-3xl font-extrabold text-white" id="sectionTitle">AI &amp; LLMs</h1>
+    <p class="text-sm text-gray-500 mt-1" id="sectionDesc">Latest breakthroughs in artificial intelligence</p>
+  </div>
+  <span class="mono text-xs text-gray-700 hidden sm:block" id="tsLabel"></span>
+</div>
+
+<!-- GRID -->
+<main class="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+  <div id="grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"></div>
+  <div id="emptyState" class="hidden py-24 text-center">
+    <p class="text-gray-500 text-sm">No articles matched this category.</p>
+    <button onclick="loadTab(activeTab)" class="mt-4 text-orange-400 text-sm hover:underline">Try again</button>
+  </div>
+  <div id="errorState" class="hidden py-24 text-center">
+    <p class="text-red-400 text-sm" id="errorMsg">Failed to fetch articles.</p>
+    <button onclick="loadTab(activeTab)" class="mt-4 text-orange-400 text-sm hover:underline">Retry</button>
+  </div>
+</main>
+
+<!-- MODAL -->
+<div id="modal" class="hidden fixed inset-0 z-50 modal-bg bg-black/75 flex items-center justify-center p-4" id="modal">
+  <div class="bg-gray-900 border border-gray-700 rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden" onclick="event.stopPropagation()">
+    <div class="relative h-48 bg-gray-800">
+      <img id="mImg" src="" alt="" class="w-full h-full object-cover opacity-70"/>
+      <div class="absolute inset-0 bg-gradient-to-t from-gray-900/70 to-transparent pointer-events-none"></div>
+      <button onclick="closeModal()" class="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/50 hover:bg-black/80 flex items-center justify-center text-white transition-colors">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+      <div id="mSource" class="absolute bottom-3 left-3 mono text-xs bg-black/60 text-gray-300 px-2 py-1 rounded"></div>
+    </div>
+    <div class="p-6">
+      <div class="flex items-center gap-2 mb-3">
+        <span id="mBadge" class="mono text-xs uppercase font-bold bg-orange-950/60 text-orange-400 border border-orange-900 rounded px-2 py-1"></span>
+        <span id="mDate" class="text-xs text-gray-600 mono"></span>
+      </div>
+      <h2 id="mTitle" class="text-lg font-bold text-white leading-snug mb-3"></h2>
+      <p id="mSnippet" class="text-sm text-gray-400 leading-relaxed mb-5"></p>
+      <a id="mLink" href="#" target="_blank" rel="noopener noreferrer"
+        class="flex items-center justify-center gap-2 w-full bg-orange-600 hover:bg-orange-500 text-white font-semibold text-sm py-3 rounded-xl transition-colors">
+        Read Full Article
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer class="border-t border-gray-800 mt-12">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-3">
+    <span class="mono text-sm font-bold text-orange-500">Canyon <span class="text-gray-700 font-normal">— Tech Intelligence Feed</span></span>
+    <p class="text-xs text-gray-700 mono">Powered by Hacker News API · No API key required</p>
+  </div>
+</footer>
+
+<script>
+const HN = 'https://hacker-news.firebaseio.com/v0';
+
+const TABS = [
+  { id:'ai', label:'AI & LLMs', icon:'🤖',
+    desc:'Latest breakthroughs in artificial intelligence and large language models',
+    kw:['ai','llm','gpt','machine learning','neural','openai','anthropic','gemini','claude','mistral','transformer','deep learning','chatgpt','copilot'] },
+  { id:'systemdesign', label:'System Design', icon:'🏗',
+    desc:'Architecture patterns, distributed systems, and scalability engineering',
+    kw:['distributed','system design','microservice','kubernetes','kafka','database','architecture','scalability','backend','redis','postgresql','devops','docker','api'] },
+  { id:'frameworks', label:'Frameworks & Tools', icon:'🛠',
+    desc:'New releases, libraries, and developer tooling across the stack',
+    kw:['react','next.js','rust','golang','python','typescript','framework','library','sdk','release','bun','deno','vite','npm','github','vs code','jetbrains'] },
+  { id:'trends', label:'Tech Trends', icon:'📡',
+    desc:'Industry shifts, funding rounds, and what the tech world is talking about',
+    kw:['startup','funding','ipo','cloud','cybersecurity','web3','quantum','robotics','semiconductor','regulation','layoff','hiring','big tech','apple','google','microsoft','amazon','meta'] }
+];
+
+const BG = {
+  ai:          'https://images.unsplash.com/photo-1677442135703-1787eea5ce01?w=600&q=70',
+  systemdesign:'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=600&q=70',
+  frameworks:  'https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=600&q=70',
+  trends:      'https://images.unsplash.com/photo-1518770660439-4636190af475?w=600&q=70'
+};
+
+let activeTab = 'ai';
+let cache = {};
+let ctrl = null;
+
+// BOOT
+document.addEventListener('DOMContentLoaded', () => {
+  renderTabs();
+  loadTab('ai');
+  document.getElementById('refreshBtn').onclick = () => { delete cache[activeTab]; loadTab(activeTab); };
+  document.getElementById('modal').addEventListener('click', function(e){ if(e.target===this) closeModal(); });
+  document.addEventListener('keydown', e => { if(e.key==='Escape') closeModal(); });
+});
+
+function renderTabs() {
+  document.getElementById('tabBar').innerHTML = TABS.map(t => `
+    <button id="tab-${t.id}" data-id="${t.id}" onclick="loadTab('${t.id}')"
+      class="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-all border border-transparent text-gray-400 hover:text-white hover:bg-gray-800">
+      <span>${t.icon}</span><span>${t.label}</span>
+    </button>`).join('');
+}
+
+function setActive(id) {
+  activeTab = id;
+  const t = TABS.find(x=>x.id===id);
+  document.querySelectorAll('#tabBar button').forEach(b => {
+    const on = b.dataset.id === id;
+    b.className = on
+      ? 'flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-all border border-orange-700 bg-orange-950/40 text-orange-300 tab-active'
+      : 'flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-all border border-transparent text-gray-400 hover:text-white hover:bg-gray-800';
+  });
+  document.getElementById('sectionTitle').innerHTML = `${t.icon} ${t.label}`;
+  document.getElementById('sectionDesc').textContent = t.desc;
+}
+
+async function loadTab(id) {
+  setActive(id);
+  document.getElementById('emptyState').classList.add('hidden');
+  document.getElementById('errorState').classList.add('hidden');
+  if (cache[id]) { renderCards(cache[id], id); return; }
+  showSkeletons();
+  if (ctrl) ctrl.abort();
+  ctrl = new AbortController();
+  try {
+    const r    = await fetch(`${HN}/topstories.json`, { signal: ctrl.signal });
+    const ids  = await r.json();
+    const top  = ids.slice(0, 300);
+    const stories = await batchFetch(top, ctrl.signal);
+    const tab  = TABS.find(x=>x.id===id);
+    const fil  = stories
+      .filter(s => s && s.url && s.title)
+      .filter(s => tab.kw.some(k => (s.title+' '+(s.url||'')).toLowerCase().includes(k)))
+      .slice(0, 24)
+      .map(s => enrich(s, id));
+    cache[id] = fil;
+    renderCards(fil, id);
+  } catch(e) {
+    if (e.name==='AbortError') return;
+    document.getElementById('grid').innerHTML = '';
+    document.getElementById('errorState').classList.remove('hidden');
+    document.getElementById('errorMsg').textContent = 'Could not load articles. ' + e.message;
+  }
+}
+
+async function batchFetch(ids, signal) {
+  const out = [];
+  for (let i=0; i<ids.length; i+=50) {
+    const batch = ids.slice(i,i+50);
+    const items = await Promise.all(
+      batch.map(id => fetch(`${HN}/item/${id}.json`,{signal}).then(r=>r.json()).catch(()=>null))
+    );
+    out.push(...items.filter(Boolean));
+  }
+  return out;
+}
+
+function enrich(s, tab) {
+  const domain = s.url ? (() => { try { return new URL(s.url).hostname.replace('www.',''); } catch(e){ return ''; } })() : '';
+  return {
+    idx:     0,
+    title:   s.title,
+    snippet: `${s.score||0} upvotes · ${s.descendants||0} comments · by ${s.by||'?'} · ${domain}`,
+    url:     s.url || `https://news.ycombinator.com/item?id=${s.id}`,
+    source:  domain,
+    date:    s.time ? new Date(s.time*1000).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}) : '',
+    bg:      BG[tab],
+    score:   s.score||0,
+    tab
+  };
+}
+
+function renderCards(articles, tabId) {
+  document.getElementById('liveIndicator').classList.remove('hidden');
+  document.getElementById('articleCount').textContent = articles.length + ' articles';
+  document.getElementById('tsLabel').textContent = 'Updated ' + new Date().toLocaleTimeString();
+  const grid = document.getElementById('grid');
+  if (!articles.length) { grid.innerHTML=''; document.getElementById('emptyState').classList.remove('hidden'); return; }
+  grid.innerHTML = articles.map((a,i) => `
+    <article class="news-card bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden flex flex-col cursor-pointer group"
+      onclick="openModal(${i},'${tabId}')"
+      style="animation:fadeUp 0.3s ease both;animation-delay:${Math.min(i,10)*28}ms">
+      <div class="relative h-44 bg-gray-800 overflow-hidden">
+        <img src="${a.bg}" alt="" class="w-full h-full object-cover opacity-50 group-hover:opacity-75 transition-opacity duration-300 group-hover:scale-105 transition-transform" loading="lazy"/>
+        <div class="absolute inset-0 bg-gradient-to-t from-gray-900 via-gray-900/30 to-transparent pointer-events-none"></div>
+        <span class="absolute top-3 right-3 mono text-xs bg-black/60 text-orange-400 px-2 py-1 rounded-full border border-orange-900/50">▲ ${a.score}</span>
+        ${a.source ? `<div class="absolute bottom-3 left-3 flex items-center gap-1.5">
+          <img src="https://www.google.com/s2/favicons?domain=${a.source}&sz=32" class="w-4 h-4 rounded" onerror="this.style.display='none'" loading="lazy"/>
+          <span class="mono text-xs text-gray-400 truncate max-w-28">${a.source}</span>
+        </div>` : ''}
+      </div>
+      <div class="flex flex-col flex-1 p-4 gap-2">
+        <h3 class="text-sm font-semibold text-white leading-snug line-clamp-3 group-hover:text-orange-300 transition-colors">${esc(a.title)}</h3>
+        <p class="mono text-xs text-gray-600 line-clamp-2">${esc(a.snippet)}</p>
+        ${a.date?`<p class="text-xs text-gray-700">${a.date}</p>`:''}
+      </div>
+      <div class="px-4 pb-4">
+        <button class="w-full flex items-center justify-center gap-2 bg-gray-800 hover:bg-orange-950/60 border border-gray-700 hover:border-orange-800 text-gray-300 hover:text-orange-300 text-xs font-semibold py-2.5 rounded-xl transition-all">
+          Read Insights
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+    </article>`).join('');
+}
+
+function showSkeletons() {
+  document.getElementById('grid').innerHTML = Array(8).fill(0).map(()=>`
+    <div class="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden">
+      <div class="skeleton h-44 w-full"></div>
+      <div class="p-4 space-y-3">
+        <div class="skeleton h-4 w-full"></div>
+        <div class="skeleton h-4 w-5/6"></div>
+        <div class="skeleton h-3 w-2/3"></div>
+        <div class="skeleton h-10 w-full mt-2"></div>
+      </div>
+    </div>`).join('');
+}
+
+function openModal(i, tid) {
+  const a = cache[tid]?.[i]; if(!a) return;
+  const t = TABS.find(x=>x.id===tid);
+  const img = document.getElementById('mImg');
+  img.src = a.bg;
+  img.onerror = () => { img.src = BG.trends; };
+  document.getElementById('mSource').textContent   = a.source || 'Hacker News';
+  document.getElementById('mBadge').textContent    = t.label;
+  document.getElementById('mDate').textContent     = a.date;
+  document.getElementById('mTitle').textContent    = a.title;
+  document.getElementById('mSnippet').textContent  = a.snippet;
+  document.getElementById('mLink').href            = a.url;
+  document.getElementById('modal').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.add('hidden');
+  document.body.style.overflow = '';
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+</script>
+</body>
+</html>
